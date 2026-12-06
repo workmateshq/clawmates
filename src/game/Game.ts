@@ -61,6 +61,28 @@ export type GameEvent =
 /** the claw you play solo */
 const SOLO_LANE = 1;
 
+/** the blob under each plush: a soft dark disc (instance colour = how dark) */
+function makeContacts() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  // instance colour scales the alpha (via a tiny shader tweak): 1 = full blob, 0 = none
+  const mat = new THREE.MeshBasicMaterial({ color: 0x0a0418, transparent: true, opacity: 0.55, depthWrite: false, alphaMap: tex });
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n  #ifdef USE_INSTANCING_COLOR\n  diffuseColor.a *= vColor.r;\n  diffuseColor.rgb = vec3(0.04, 0.016, 0.094);\n  #endif');
+  };
+  const max = 160;
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, max);
+  m.setColorAt(0, new THREE.Color(1, 1, 1));
+  m.frustumCulled = false;
+  m.renderOrder = 1;
+  m.count = 0;
+  return m;
+}
+
 export class Game {
   readonly ph = new Physics();
   players: Player[] = [];
@@ -94,7 +116,12 @@ export class Game {
   /** neighbour cabinets' scenery plushies */
   private scenery: THREE.Object3D[] = [];
 
+  /** soft contact shadows: a dark blob on the felt under each plush that's on (or near) it */
+  private contacts: THREE.InstancedMesh;
+
   constructor(private world: World) {
+    this.contacts = makeContacts();
+    world.scene.add(this.contacts);
     this.ph.addBoxes(world.machine.boxes);
     this.fill(PLUSH_COUNT, true);
     this.settle(5);
@@ -218,7 +245,9 @@ export class Game {
     this.sim = host;
     this.myId = myId;
     this.makeClaws(LANES);
-    this.players = lineup.slice(0, LANES).map((p, i) => this.newPlayer(p.id, p.name, i, p.id === myId));
+    // on your own in a room: the second claw from the left, like solo
+    const lanes = lineup.length === 1 ? [SOLO_LANE] : [0, 1, 2, 3];
+    this.players = lineup.slice(0, LANES).map((p, i) => this.newPlayer(p.id, p.name, lanes[i], p.id === myId));
   }
 
   get me() { return this.players.find((p) => p.id === this.myId) ?? null; }
@@ -279,6 +308,7 @@ export class Game {
     else this.smoothGuest(dt);
 
     this.syncPlush(dt);
+    this.updateContacts();
     for (const c of this.claws) c.sync();
     this.animateCabinet(dt);
     this.updateSound(dt);
@@ -568,6 +598,36 @@ export class Game {
       const w = c.winchMode === 'down' ? 0.9 : c.winchMode === 'up' ? 0.75 : 0;
       m.winch.set(this.phase === 'idle' ? 0 : w * vol, c.winchMode === 'up' ? c.load : 0, pan, dt);
     });
+  }
+
+  /**
+   * The roof light's shadows sit on a bed that's also lit by the room's fill
+   * (which casts none), so on their own they read a little hollow. Ground
+   * each plush with a soft blob right under it, fading out as it lifts off.
+   */
+  private updateContacts() {
+    const m = this.contacts, M = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+    const pos = new THREE.Vector3(), sc = new THREE.Vector3();
+    let n = 0;
+    for (const p of this.plushies.values()) {
+      if (n >= m.instanceMatrix.count) break;
+      const t = p.view.root.position;
+      const lift = t.y - BED_Y;                                      // a resting plush's centre is ~6 cm up
+      const k = THREE.MathUtils.clamp(1 - (lift - 0.07) / 0.12, 0, 1);
+      if (k <= 0.02) continue;
+      // not over a chute's hole
+      let overHole = false;
+      for (let i = 0; i < LANES; i++) { const h = chute(i); if (t.x > h.x0 - 0.02 && t.x < h.x1 + 0.02 && t.z > h.z0 - 0.02) overHole = true; }
+      if (overHole) continue;
+      const d = 0.15 * (0.75 + 0.25 * k);
+      M.compose(pos.set(t.x, BED_Y + 0.0015, t.z), q, sc.set(d, d, d));
+      m.setMatrixAt(n, M);
+      m.setColorAt(n, new THREE.Color().setScalar(k));
+      n++;
+    }
+    m.count = n;
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }
 
   private syncPlush(dt: number) {

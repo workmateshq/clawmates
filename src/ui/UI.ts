@@ -349,10 +349,9 @@ export class UI {
         av.style.setProperty('--c', css(r.colour));
         const n = el('div', 'n', row, r.name);
         if (r.me) el('small', '', n, 'YOU');
-        if (r.prizes.length) {
-          const row2 = el('div', 'cm-fruits sm', n);
-          for (const k of r.prizes) fruit(row2, k);
-        }
+        // their fruit, lined up on the right next to the count
+        const won = el('div', 'cm-fruits sm', row);
+        for (const k of r.prizes) fruit(won, k);
         el('div', 's', row, String(r.prizes.length));
       });
     }
