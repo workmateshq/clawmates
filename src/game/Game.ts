@@ -49,7 +49,7 @@ interface Plush { id: number; kind: PlushKind; body: RAPIER.RigidBody | null; vi
   /** seconds left passing through the claws (a plush left hanging on an open claw is let go) */
   free?: number; tp?: THREE.Vector3; tq?: THREE.Quaternion }
 
-interface Pop { obj: THREE.Object3D; t: number; lane: number; from: THREE.Vector3; mine: boolean }
+interface Pop { obj: THREE.Object3D; t: number; lane: number; from: THREE.Vector3; mine: boolean; owner: string; scored?: boolean }
 
 /** game events the UI and the sound react to (and the host sends to guests) */
 export type GameEvent =
@@ -60,6 +60,8 @@ export type GameEvent =
 
 /** when your prize, bouncing in the middle of the screen, starts flying off to the HUD (s) */
 const POP_LEAVE = 2.7;
+/** and how long it takes to get there */
+const POP_FLY = 0.55;
 
 /** the claw you play solo */
 const SOLO_LANE = 1;
@@ -102,6 +104,12 @@ export class Game {
   countdown = 0;
   /** multiplayer: seconds left in the race */
   clock = ROUND_TIME;
+  /** where a player's score chip is on screen (px), for your prize to fly into (set by the UI) */
+  prizeTarget: (playerId: string) => { x: number; y: number } | null = () => null;
+  /** a prize has reached its winner's score: the chip counts it and glows */
+  onScore: (playerId: string) => void = () => {};
+  /** your prizes still on their way to your chip (not counted on it yet) */
+  inFlight = 0;
   /** seconds since GO! (the controls tip shows for the first few) */
   played = 0;
   private overT = 0;
@@ -263,6 +271,7 @@ export class Game {
     this.phase = 'countdown';
     this.countdown = 3;
     this.played = 0;
+    this.inFlight = 0;
     this.clock = ROUND_TIME;
     this.overT = 0;
     Sfx.coin();
@@ -521,7 +530,7 @@ export class Game {
         if (!this.sim && owner) owner.prizes.push(ev.kind);
         const yours = owner?.id === this.myId;
         // two of yours in one grab: the second waits its turn in the middle of the screen
-        const wait = this.popPrize(ev.lane, ev.kind, yours);
+        const wait = this.popPrize(ev.lane, ev.kind, yours, owner?.id ?? '');
         const announce = () => {
           if (yours) { Sfx.prize(panOf(ev.lane)); this.onToast(`You won ${plushName(ev.kind)}!`); this.world.bump(0.4); }
           else { Sfx.prizeOther(panOf(ev.lane)); if (owner) this.onToast(`${owner.name} won ${plushName(ev.kind)}`); }
@@ -537,7 +546,7 @@ export class Game {
    * A prize: yours bounces up in the middle of your screen (held in front of
    * the camera); someone else's pops out of their prize door.
    */
-  private popPrize(lane: number, kind: PlushKind, mine: boolean): number {
+  private popPrize(lane: number, kind: PlushKind, mine: boolean, owner: string): number {
     // yours show one at a time: wait until the one before starts flying off to the HUD
     const prev = mine ? this.pops.filter((p) => p.mine).pop() : undefined;
     const wait = prev ? Math.max(0, POP_LEAVE - prev.t) : 0;
@@ -553,8 +562,19 @@ export class Game {
       obj.position.copy(from);
       this.world.scene.add(obj);
     }
-    this.pops.push({ obj, t: -wait, lane, from, mine });
+    if (mine) this.inFlight++;
+    this.pops.push({ obj, t: -wait, lane, from, mine, owner });
     return wait;
+  }
+
+  /** a player's score chip, as a point in front of the camera at the prize's depth */
+  private chipInCamera(id: string) {
+    const at = this.prizeTarget(id);
+    if (!at) return { x: -0.34, y: 0.26 };
+    const r = this.world.renderer.domElement.getBoundingClientRect(), cam = this.world.camera;
+    const nx = ((at.x - r.left) / r.width) * 2 - 1, ny = 1 - ((at.y - r.top) / r.height) * 2;
+    const h = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 0.7;
+    return { x: nx * h * cam.aspect, y: ny * h };
   }
 
   private updatePops(dt: number) {
@@ -570,14 +590,21 @@ export class Game {
         const bt = Math.max(0, t - 0.3);
         const hop = Math.abs(Math.sin(bt * Math.PI * 2.2)) * 0.09 * Math.exp(-bt * 1.1);
         const ground = 1 - Math.min(1, hop / 0.02); // squash on each landing
-        const leave = THREE.MathUtils.smoothstep(t, POP_LEAVE, POP_LEAVE + 0.5);
-        o.position.set(THREE.MathUtils.lerp(0, -0.34, leave), -0.07 + hop + leave * 0.33, -0.7);
-        const s = Math.max(0.001, pop * (1 - leave * 0.9));
+        // then it flies into your score chip, shrinking as it goes
+        const leave = THREE.MathUtils.smoothstep(t, POP_LEAVE, POP_LEAVE + POP_FLY);
+        const to = this.chipInCamera(p.owner);
+        o.position.set(THREE.MathUtils.lerp(0, to.x, leave), THREE.MathUtils.lerp(-0.07 + hop, to.y, leave) + Math.sin(leave * Math.PI) * 0.06, -0.7);
+        const s = Math.max(0.001, pop * (1 - leave * 0.88));
         o.scale.set(s * (1 + ground * 0.04 * Math.exp(-bt)), s * (1 - ground * 0.05 * Math.exp(-bt)), s);
         o.rotation.set(0.15, Math.sin(t * 2.4) * 0.45, Math.sin(t * 3.1) * 0.08);
-        if (t > POP_LEAVE + 0.5) { this.world.camera.remove(o); this.pops.splice(this.pops.indexOf(p), 1); }
+        if (t > POP_LEAVE + POP_FLY) {
+          this.world.camera.remove(o); this.pops.splice(this.pops.indexOf(p), 1);
+          this.inFlight = Math.max(0, this.inFlight - 1);
+          this.onScore(p.owner);
+        }
         continue;
       }
+      if (!p.scored && p.t > 0.9) { p.scored = true; if (p.owner) this.onScore(p.owner); }   // someone else's: their chip glows as it pops out
       const k = Math.min(1, p.t / 1.6);
       const ease = 1 - Math.pow(1 - k, 3);
       p.obj.position.set(p.from.x, p.from.y + Math.sin(ease * Math.PI) * 0.35 + ease * 0.55, p.from.z + ease * 0.5);

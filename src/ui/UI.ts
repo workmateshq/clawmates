@@ -125,6 +125,14 @@ export class UI {
       this.show('results');
     };
     game.onToast = (t, big) => this.toast(t, big);
+    // your prize flies into your score chip; a chip glows as it takes a new point
+    game.prizeTarget = (id) => {
+      const c = this.chips.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
+      if (!c) return null;
+      const r = c.getBoundingClientRect();
+      return { x: r.left + r.width * 0.75, y: r.top + r.height / 2 };
+    };
+    game.onScore = (id) => { this.glowId = id; };
 
     // a /clawmates/<room> link (404.html turns it into ?room=), or an embedding
     // app's ?group=<id> (how Workmates opens the arcade machine, one room per space)
@@ -481,12 +489,27 @@ export class UI {
     if (this.timerEl.textContent !== timer) this.timerEl.textContent = timer;
     this.timerEl.classList.toggle('hot', g.phase === 'play' && ((g.solo && !!me && me.state === 'aim' && me.aim <= 5) || (!g.solo && g.clock <= 10)));
 
-    const key = g.players.map((p) => `${p.id}:${p.prizes.length}:${p.tries}:${p.state === 'done'}`).join('|') + g.solo;
-    if (key === this.chipKey) return;
+    // (your prizes still flying in aren't on your chip yet)
+    const count = (p: (typeof g.players)[number]) => Math.max(0, p.prizes.length - (p.local ? g.inFlight : 0));
+    const key = g.players.map((p) => `${p.id}:${count(p)}:${p.tries}:${p.state === 'done'}`).join('|') + g.solo;
+    if (key !== this.chipKey) this.buildChips(key, count);
+    if (this.glowId) {
+      const c = this.chips.querySelector<HTMLElement>(`[data-id="${CSS.escape(this.glowId)}"]`);
+      this.glowId = '';
+      if (c) { c.classList.remove('glow'); void c.offsetWidth; c.classList.add('glow'); }
+    }
+  }
+
+  /** a chip being lit up as it takes a point (set by the game, applied next frame) */
+  private glowId = '';
+
+  private buildChips(key: string, count: (p: Game['players'][number]) => number) {
+    const g = this.game;
     this.chipKey = key;
     this.chips.textContent = '';
     for (const p of g.players) {
       const c = el('div', 'cm-chip' + (p.local ? ' me' : ''), this.chips);
+      c.dataset.id = p.id;
       c.style.setProperty('--c', css(p.colour));
       el('span', 'sw', c);
       el('span', '', c, g.solo ? 'TRIES' : p.name);
@@ -494,7 +517,7 @@ export class UI {
         const t = el('span', 'tries', c);
         for (let i = 0; i < TRIES; i++) el('i', i < p.tries ? 'on' : '', t);
       }
-      el('span', 's', c, String(p.prizes.length));
+      el('span', 's', c, String(count(p)));
     }
   }
 }

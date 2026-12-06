@@ -139,7 +139,7 @@ html, body {
 }
 .cm-chip.me { border-color: var(--c); background: color-mix(in srgb, var(--c) 30%, rgba(12, 8, 30, 0.8)); }
 .cm-chip .sw { width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
-.cm-chip .s { font-family: ui-monospace, Menlo, monospace; color: #9ff0d4; }
+.cm-chip .s { display: inline-block; font-family: ui-monospace, Menlo, monospace; color: #9ff0d4; }
 .cm-chip .tries { display: flex; gap: 3px; }
 .cm-chip .tries i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.15); }
 .cm-chip .tries i.on { background: #ffd23f; box-shadow: 0 0 6px rgba(255, 210, 63, 0.7); }
@@ -265,3 +265,13 @@ html, body {
 .watch .cm-watching { display: block; }
 .watch .cm-stick, .watch .cm-drop, .watch .cm-tip { display: none; }
 .cm-watchers { grid-column: 1 / -1; font-size: 13px; color: #c8b8ec; text-align: center; margin-top: 4px; }
+
+/* a score chip taking a new point: a glow in the player's colour and a little pop */
+.cm-chip.glow { animation: cm-chip-glow 0.9s ease-out; }
+.cm-chip.glow .s { animation: cm-chip-num 0.9s ease-out; }
+@keyframes cm-chip-glow {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 var(--c); }
+  18% { transform: scale(1.14); box-shadow: 0 0 22px 6px var(--c), inset 0 0 12px color-mix(in srgb, var(--c) 60%, white); filter: brightness(1.35); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; filter: none; }
+}
+@keyframes cm-chip-num { 15% { transform: scale(1.6); color: #fff; text-shadow: 0 0 10px #fff; } }
