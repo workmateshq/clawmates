@@ -533,7 +533,7 @@ export class Game {
         const wait = this.popPrize(ev.lane, ev.kind, yours, owner?.id ?? '');
         const announce = () => {
           if (yours) { Sfx.prize(panOf(ev.lane)); this.onToast(`You won ${aPlushie(ev.kind)}!`); this.world.bump(0.4); }
-          else { Sfx.prizeOther(panOf(ev.lane)); if (owner) this.onToast(`${owner.name} won ${aPlushie(ev.kind)}`); }
+          else Sfx.prizeOther(panOf(ev.lane));   // what someone else won is theirs: no message, just their chip's glow
         };
         if (wait > 0) setTimeout(announce, wait * 1000); else announce();
         break;
