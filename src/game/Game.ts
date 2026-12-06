@@ -541,26 +541,23 @@ export class Game {
     }
   }
 
-  /** the prize pops out of its lane's door toward you */
   /**
    * A prize: yours bounces up in the middle of your screen (held in front of
-   * the camera); someone else's pops out of their prize door.
+   * the camera), then flies into your score chip. Someone else's isn't shown.
    */
   private popPrize(lane: number, kind: PlushKind, mine: boolean, owner: string): number {
     // yours show one at a time: wait until the one before starts flying off to the HUD
     const prev = mine ? this.pops.filter((p) => p.mine).pop() : undefined;
     const wait = prev ? Math.max(0, POP_LEAVE - prev.t) : 0;
-    const built = buildPlush(kind);
+    // someone else's prize isn't shown (what they won is theirs): their door's flap still swings
+    // and their chip glows, but there's no fruit
     const obj = new THREE.Group();
-    obj.add(built.mesh);
     const from = new THREE.Vector3(laneX(lane), 0.4, CAB_D / 2 - 0.04);
     if (mine) {
+      obj.add(buildPlush(kind).mesh);
       obj.position.set(0, -0.02, -0.7);
       obj.scale.setScalar(0.001);
       this.world.camera.add(obj);
-    } else {
-      obj.position.copy(from);
-      this.world.scene.add(obj);
     }
     if (mine) this.inFlight++;
     this.pops.push({ obj, t: -wait, lane, from, mine, owner });
@@ -604,13 +601,8 @@ export class Game {
         }
         continue;
       }
-      if (!p.scored && p.t > 0.9) { p.scored = true; if (p.owner) this.onScore(p.owner); }   // someone else's: their chip glows as it pops out
-      const k = Math.min(1, p.t / 1.6);
-      const ease = 1 - Math.pow(1 - k, 3);
-      p.obj.position.set(p.from.x, p.from.y + Math.sin(ease * Math.PI) * 0.35 + ease * 0.55, p.from.z + ease * 0.5);
-      p.obj.rotation.y = ease * Math.PI * 2;
-      p.obj.scale.setScalar(1 + ease * 0.8);
-      if (p.t > 2.2) { this.world.scene.remove(p.obj); this.pops.splice(this.pops.indexOf(p), 1); }
+      if (!p.scored && p.t > 0.9) { p.scored = true; if (p.owner) this.onScore(p.owner); }   // someone else's: their chip glows as their flap swings
+      if (p.t > 1.2) this.pops.splice(this.pops.indexOf(p), 1);   // (just their flap and their chip's glow)
     }
   }
 
