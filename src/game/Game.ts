@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { RAPIER, Physics, STEP } from './Physics';
 import { Claw } from './Claw';
-import { buildPlush, plushName, PlushView, randomKind, type PlushKind } from './Plush';
+import { aPlushie, buildPlush, PlushView, randomKind, type PlushKind } from './Plush';
 import type { World } from './World';
 import {
   AIM_TIME, BED_Y, CAB_D, GLASS_TOP, GRIP, HOLD, HX, HZ, LANES, PLAYER_COLOURS, PLUSH_COUNT, ROUND_TIME, TRIES,
@@ -532,8 +532,8 @@ export class Game {
         // two of yours in one grab: the second waits its turn in the middle of the screen
         const wait = this.popPrize(ev.lane, ev.kind, yours, owner?.id ?? '');
         const announce = () => {
-          if (yours) { Sfx.prize(panOf(ev.lane)); this.onToast(`You won ${plushName(ev.kind)}!`); this.world.bump(0.4); }
-          else { Sfx.prizeOther(panOf(ev.lane)); if (owner) this.onToast(`${owner.name} won ${plushName(ev.kind)}`); }
+          if (yours) { Sfx.prize(panOf(ev.lane)); this.onToast(`You won ${aPlushie(ev.kind)}!`); this.world.bump(0.4); }
+          else { Sfx.prizeOther(panOf(ev.lane)); if (owner) this.onToast(`${owner.name} won ${aPlushie(ev.kind)}`); }
         };
         if (wait > 0) setTimeout(announce, wait * 1000); else announce();
         break;

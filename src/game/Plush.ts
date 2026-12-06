@@ -43,9 +43,16 @@ const SPECIES_LABEL: Record<Species, string> = {
   pineapple: 'Pineapple', banana: 'Banana', kiwi: 'Kiwi', avocado: 'Avocado', golden: 'Golden Apple',
 };
 
+/** what it is: "Lemon" (no pet names) */
 export function plushName(k: PlushKind) {
-  const sp = SPECIES_LABEL[k.species] ?? 'Plush';
-  return k.colour ? `${k.pet} the ${k.colour} ${sp}` : `${k.pet} the ${sp}`;
+  return SPECIES_LABEL[k.species] ?? 'Plush';
+}
+
+/** for a sentence: "a lemon plushie", "an apple plushie", "a cherry plushie" */
+export function aPlushie(k: PlushKind) {
+  const one: Partial<Record<Species, string>> = { cherries: 'cherry', grapes: 'grape' };
+  const w = one[k.species] ?? plushName(k).toLowerCase();
+  return `${/^[aeiou]/.test(w) ? 'an' : 'a'} ${w} plushie`;
 }
 
 const PETS = ['Mochi', 'Boba', 'Bean', 'Pudding', 'Dumpling', 'Biscuit', 'Sprout', 'Waffles', 'Noodle',
