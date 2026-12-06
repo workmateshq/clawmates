@@ -98,6 +98,10 @@ export class Game {
   private events = new RAPIER.EventQueue(true);
   private colliderToPlush = new Map<number, Plush>();
   private pops: Pop[] = [];
+  /** studio lights for your prize as it pops up in front of you (always there, so no
+   *  shader recompiles; they only reach a few tens of cm, and fade in only for a prize) */
+  private prizeLights: { l: THREE.PointLight; on: number }[] = [];
+  private prizeGlow = 0;
   private motors: { gantry: Motor; winch: Motor }[] = [];
   /** 'idle' on the menus, 'countdown', 'play', 'over' */
   phase: 'idle' | 'countdown' | 'play' | 'over' = 'idle';
@@ -133,6 +137,18 @@ export class Game {
   private contacts: THREE.InstancedMesh;
 
   constructor(private world: World) {
+    // a warm key light front and above (on its face), a soft pink fill from low left,
+    // and a rim behind that picks out its outline: cute, and never in shadow
+    for (const [color, on, x, y, z, reach] of [
+      [0xfff3e6, 0.55, 0.14, 0.16, -0.42, 0.6],
+      [0xffd2ea, 0.22, -0.2, -0.1, -0.5, 0.5],
+      [0xd8f2ff, 0.4, 0.05, 0.22, -0.92, 0.4],
+    ] as const) {
+      const l = new THREE.PointLight(color, 0, reach, 2);
+      l.position.set(x, y, z);
+      this.world.camera.add(l);
+      this.prizeLights.push({ l, on });
+    }
     this.contacts = makeContacts();
     world.scene.add(this.contacts);
     this.ph.addBoxes(world.machine.boxes);
@@ -553,7 +569,9 @@ export class Game {
     const obj = new THREE.Group();
     const from = new THREE.Vector3(laneX(lane), 0.4, CAB_D / 2 - 0.04);
     if (mine) {
-      obj.add(buildPlush(kind).mesh);
+      const m = buildPlush(kind).mesh;
+      m.traverse((o) => { o.receiveShadow = false; });   // (lit by its own lights, never in the pile's shadows)
+      obj.add(m);
       obj.position.set(0, -0.02, -0.7);
       obj.scale.setScalar(0.001);
       this.world.camera.add(obj);
@@ -574,6 +592,9 @@ export class Game {
   }
 
   private updatePops(dt: number) {
+    const showing = this.pops.some((p) => p.mine && p.t >= 0 && p.t < POP_LEAVE + POP_FLY * 0.6);
+    this.prizeGlow += ((showing ? 1 : 0) - this.prizeGlow) * Math.min(1, dt * 8);
+    for (const { l, on } of this.prizeLights) l.intensity = on * this.prizeGlow;
     for (const p of [...this.pops]) {
       p.t += dt;
       if (p.t < 0) continue;   // still waiting its turn (hidden)
