@@ -8,6 +8,11 @@
 import { Net, normaliseRoomName } from './Net';
 import { MAX_PLAYERS, type LobbyPayload, type RoomPlayer } from './Room';
 
+/** who gets a claw next round: whoever pressed Start first (in join order), then the rest; four at most */
+export function seating(players: RoomPlayer[]) {
+  return [...players.filter((p) => p.ready), ...players.filter((p) => !p.ready)].slice(0, MAX_PLAYERS);
+}
+
 class Online {
   private net = new Net();
   lobby: LobbyPayload | null = null;
@@ -32,10 +37,18 @@ class Online {
   onSnap: (s: any) => void = () => {};
   onEv: (evs: any[]) => void = () => {};
   onRoster: (r: any) => void = () => {};
+  /** host: someone arrived mid-round (they need the plush roster to watch) */
+  onNewcomer: () => void = () => {};
 
   constructor() {
     this.net.on('status', (s: string) => { this.status = s; this.onChange(); });
-    this.net.on('lobbyUpdate', (l: LobbyPayload) => { this.lobby = l; this.onChange(); this.maybeStart(); });
+    this.net.on('lobbyUpdate', (l: LobbyPayload) => {
+      const before = this.lobby?.players.length ?? 0;
+      this.lobby = l;
+      if (this.isHost && this.roundLive && l.players.length > before) this.onNewcomer();
+      this.onChange();
+      this.maybeStart();
+    });
     this.net.on('go', (m: { lineup: RoomPlayer[] }) => this.startRound(m.lineup));
     this.net.on('joy', (m: { from: string; x: number; z: number; drop: boolean }) => this.onJoy(m.from, m.x, m.z, m.drop));
     this.net.on('left', (m: { id: string }) => this.onLeft(m.id));
@@ -50,6 +63,8 @@ class Online {
   get maxPlayers() { return MAX_PLAYERS; }
   get me(): RoomPlayer | undefined { return this.lobby?.players.find((p) => p.id === this.myId); }
   get ready() { return !!this.me?.ready; }
+  /** in the room but not in the round under way */
+  get watching() { return this.roundLive && !this.lineup.some((p) => p.id === this.myId); }
   get readyCount(): [number, number] {
     const ps = this.lobby?.players ?? [];
     return [ps.filter((p) => p.ready).length, ps.length];
@@ -67,7 +82,7 @@ class Online {
     this.busy = false;
     if (res.ok) {
       this.myId = res.playerId;
-      this.lobby = { roomCode: res.roomCode, hostId: res.hostId, phase: res.phase, players: res.players };
+      this.lobby = { roomCode: res.roomCode, hostId: res.hostId, phase: res.phase, players: res.players, lineup: res.lineup };
       this.name = this.lobby.players.find((p) => p.id === this.myId)?.name ?? this.name;
       this.status = '';
     } else if (res.error !== 'Cancelled.') {
@@ -75,6 +90,8 @@ class Online {
       this.status = '';
     }
     this.onChange();
+    // arrived during a round: watch it
+    if (res.ok && res.phase === 'round' && res.lineup?.length) this.startRound(res.lineup);
     return res.ok;
   }
 
@@ -105,8 +122,10 @@ class Online {
   private maybeStart() {
     const l = this.lobby;
     if (!l || !this.isHost || this.roundLive) return;
-    if (l.players.length && l.players.every((p) => p.ready)) {
-      const lineup = l.players.slice(0, MAX_PLAYERS).map((p) => ({ id: p.id, name: p.name }));
+    // four ready (or everyone, when there are fewer): they play, the rest watch
+    const ready = l.players.filter((p) => p.ready).length;
+    if (ready && ready >= Math.min(MAX_PLAYERS, l.players.length)) {
+      const lineup = seating(l.players).map((p) => ({ id: p.id, name: p.name }));
       this.net.send({ type: 'go', lineup });
       this.startRound(lineup);
     }

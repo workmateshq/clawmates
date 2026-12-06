@@ -6,9 +6,10 @@
 import './ui.css';
 import { AIM_TIME, PLAYER_COLOURS, ROUND_TIME, TRIES } from '../game/consts';
 import type { Game, Standing } from '../game/Game';
-import { plushName } from '../game/Plush';
+import { plushName, type PlushKind } from '../game/Plush';
+import { fruitThumb } from './thumbs';
 import type { World } from '../game/World';
-import { online } from '../net/Online';
+import { online, seating } from '../net/Online';
 import { setSfxOn, Sfx } from '../audio/Sfx';
 import { Music } from '../audio/Music';
 
@@ -23,6 +24,17 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?:
 }
 
 const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
+
+/** one won fruit, as a picture of its 3D model */
+function fruit(parent: HTMLElement, k: PlushKind) {
+  const f = el('div', 'cm-fruit', parent);
+  f.title = plushName(k);
+  const img = el('img', '', f) as HTMLImageElement;
+  img.alt = plushName(k);
+  img.draggable = false;
+  img.src = fruitThumb(k);
+  return f;
+}
 
 /** the Clawmates logo (public/logo.svg) if there is one, else the lettering */
 function mark(parent: HTMLElement, small = false) {
@@ -259,12 +271,18 @@ export class UI {
     const [nr, na] = online.readyCount;
     this.startBtn.textContent = online.ready ? `Waiting ${nr}/${na}` : 'Start game';
     this.startBtn.classList.toggle('waiting', online.ready);
+    const seats = seating(l.players);
+    const watchers = l.players.filter((p) => !seats.includes(p));
+    const need = Math.min(online.maxPlayers, na);
     this.lobbyNote.textContent = na === 1
       ? 'Share the code or link so up to 3 mates can grab a claw, or start now on your own.'
-      : `${na} players. It starts when everyone presses Start (${nr}/${na} ready).`;
+      : na <= online.maxPlayers
+        ? `${na} players. It starts when everyone presses Start (${nr}/${na} ready).`
+        : `${na} here. The first ${need} to press Start play, the rest watch (${Math.min(nr, need)}/${need} ready).`;
+    if (l.phase === 'round' && !this.game.solo && this.screen !== 'none') this.lobbyNote.textContent = 'A round is under way. Press Start to play the next one.';
     this.slots.textContent = '';
     for (let i = 0; i < online.maxPlayers; i++) {
-      const pl = l.players[i];
+      const pl = seats[i];
       const slot = el('div', 'cm-slot' + (pl ? ' filled' : '') + (pl && pl.id === online.myId ? ' you' : ''), this.slots);
       slot.style.setProperty('--c', css(PLAYER_COLOURS[i]));
       const av = el('div', 'cm-av' + (pl ? '' : ' empty'), slot);
@@ -278,6 +296,7 @@ export class UI {
         el('div', 't', slot, 'Claw free');
       }
     }
+    if (watchers.length) el('div', 'cm-watchers', this.slots, `Watching: ${watchers.map((p) => p.name + (p.id === online.myId ? ' (you)' : '')).join(', ')}`);
     if (this.screen === 'results') this.fillResults();
   }
 
@@ -316,11 +335,9 @@ export class UI {
     if (solo) {
       const n = me?.prizes.length ?? 0;
       this.resTitle.textContent = n ? (n === 1 ? 'You got one!' : `You got ${n}!`) : 'So close!';
-      for (const k of me?.prizes ?? []) {
-        const row = el('div', 'cm-res me', this.resList);
-        const d = el('span', 'cm-dot big', row);
-        d.style.background = css(k.fur); d.style.borderColor = css(k.accent);
-        el('div', 'n', row, plushName(k));
+      if (n) {
+        const shelf = el('div', 'cm-fruits', this.resList);
+        for (const k of me!.prizes) { const f = fruit(shelf, k); el('small', '', f, plushName(k)); }
       }
       if (!n) el('div', 'cm-note', this.resList, 'Centre the claw right over a plush and drop. Its shadow shows where it will land.');
     } else {
@@ -332,8 +349,10 @@ export class UI {
         av.style.setProperty('--c', css(r.colour));
         const n = el('div', 'n', row, r.name);
         if (r.me) el('small', '', n, 'YOU');
-        const dots = el('div', 'cm-dots', n);
-        for (const k of r.prizes) { const d = el('span', 'cm-dot', dots); d.style.background = css(k.fur); d.title = plushName(k); }
+        if (r.prizes.length) {
+          const row2 = el('div', 'cm-fruits sm', n);
+          for (const k of r.prizes) fruit(row2, k);
+        }
         el('div', 's', row, String(r.prizes.length));
       });
     }
@@ -343,7 +362,10 @@ export class UI {
       const [nr, na] = online.readyCount;
       this.againBtn.textContent = online.ready ? `Waiting ${nr}/${na}` : 'Play again';
       this.againBtn.classList.toggle('waiting', online.ready);
-      this.resNote.textContent = `${nr} of ${na} ready. The next game starts when everyone presses Play again.`;
+      const need = Math.min(online.maxPlayers, na);
+      this.resNote.textContent = na <= online.maxPlayers
+        ? `${nr} of ${na} ready. The next game starts when everyone presses Play again.`
+        : `${Math.min(nr, need)} of ${need} ready. The first ${need} to press Play again play next, the rest watch.`;
     } else {
       this.againBtn.textContent = 'Play again';
       this.againBtn.classList.remove('waiting');
@@ -357,6 +379,7 @@ export class UI {
     this.hud = el('div', 'cm-hud', this.root);
     this.chips = el('div', 'cm-board', this.hud);
     this.timerEl = el('div', 'cm-timer', this.hud);
+    el('div', 'cm-watching', this.hud, 'Watching · you can play next round');
     this.toastEl = el('div', 'cm-toast', this.hud);
     this.tipEl = el('div', 'cm-tip', this.hud, 'Move: arrows / WASD or the stick · Drop: Space or DROP');
     const quit = el('div', 'cm-btn cm-quit', this.hud, 'Quit');
@@ -444,7 +467,9 @@ export class UI {
 
     if (this.screen !== 'none') return;
     const me = g.me;
-    this.tipEl.classList.toggle('on', g.phase === 'countdown' || (g.phase === 'play' && (g.solo ? (me?.tries === TRIES && (me?.aim ?? 0) > AIM_TIME - 8) : g.clock > ROUND_TIME - 8)));
+    // in the room but not in this round: watch (no controls)
+    this.hud.classList.toggle('watch', !g.solo && !me);
+    this.tipEl.classList.toggle('on', !!me && (g.phase === 'countdown' || (g.phase === 'play' && (g.solo ? (me.tries === TRIES && me.aim > AIM_TIME - 8) : g.clock > ROUND_TIME - 8))));
 
     // the big timer: solo = this go's aim time and tries left; online = the race clock
     let timer = '';

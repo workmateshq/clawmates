@@ -246,3 +246,23 @@ html, body {
   .cm-tip { display: none; }
 }
 .cm-status:empty { display: none; }
+
+/* the fruit you won: pictures of the real models */
+.cm-fruits { display: flex; flex-wrap: wrap; gap: 8px 10px; justify-content: center; padding: 4px 0; }
+.cm-fruit { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 84px; }
+.cm-fruit img { width: 72px; height: 72px; display: block; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35)); animation: cm-fruit-in 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.cm-fruit small { font-size: 11px; line-height: 1.2; color: #d9cdf5; text-align: center; }
+.cm-fruits.sm { justify-content: flex-start; gap: 2px; padding: 2px 0 0; }
+.cm-fruits.sm .cm-fruit { width: auto; }
+.cm-fruits.sm .cm-fruit img { width: 34px; height: 34px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
+@keyframes cm-fruit-in { from { transform: scale(0.4) translateY(6px); opacity: 0; } }
+
+/* watching a round you're not in: no controls, a small label instead */
+.cm-watching {
+  display: none; position: absolute; left: 50%; bottom: max(46px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  padding: 8px 16px; border-radius: 999px; font: 800 clamp(11px, 1.8vmin, 13px) system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+  color: #f2f4ff; background: rgba(40, 24, 80, 0.8); border: 1px solid rgba(255, 170, 220, 0.4);
+}
+.watch .cm-watching { display: block; }
+.watch .cm-stick, .watch .cm-drop, .watch .cm-tip { display: none; }
+.cm-watchers { grid-column: 1 / -1; font-size: 13px; color: #c8b8ec; text-align: center; margin-top: 4px; }

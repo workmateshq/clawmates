@@ -8,10 +8,13 @@
  *   the host's snapshots, events and plush roster -> every guest,
  *   the host's 'go' (start a round, with the lineup) -> everyone.
  *
- * Phases: 'lobby' (gathering; mates can join) and 'round' (nobody new joins).
+ * Phases: 'lobby' (gathering) and 'round'. Anyone can join at any time: four
+ * play each round (the first four to press Start), everyone else watches.
  */
 
 export const MAX_PLAYERS = 4;
+/** people in a room at once, players and watchers */
+export const MAX_PEOPLE = 16;
 /** no I or O, so a code read aloud cannot be misheard */
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
@@ -34,6 +37,8 @@ export interface LobbyPayload {
   hostId: string;
   phase: 'lobby' | 'round';
   players: RoomPlayer[];
+  /** during a round: who's playing (a late arrival watches it) */
+  lineup?: RoomPlayer[];
 }
 export type Msg = { type: string; [k: string]: unknown };
 
@@ -46,6 +51,7 @@ export class GameRoom {
   readonly code: string;
   hostId = '';
   phase: 'lobby' | 'round' = 'lobby';
+  private lineup: RoomPlayer[] = [];
   private players = new Map<string, RoomPlayer>();
   private order: string[] = [];
   private hooks: Hooks;
@@ -57,8 +63,7 @@ export class GameRoom {
 
   join(id: string, name: unknown): { ok: true; payload: LobbyPayload & { playerId: string } } | { ok: false; error: string } {
     if (this.players.has(id)) return { ok: false, error: 'Already in this room.' };
-    if (this.players.size >= MAX_PLAYERS) return { ok: false, error: 'This machine is full (four players).' };
-    if (this.phase === 'round') return { ok: false, error: 'A round is under way on this machine. Try again when it ends.' };
+    if (this.players.size >= MAX_PEOPLE) return { ok: false, error: 'This room is full.' };
     const used = new Set([...this.players.values()].map((p) => p.name));
     const free = CLAW_NAMES.filter((x) => !used.has(x));
     const want = String(name ?? '').trim().toUpperCase();
@@ -101,6 +106,9 @@ export class GameRoom {
       case 'lobby':
         if (id !== this.hostId) return;
         this.phase = msg.type === 'go' ? 'round' : 'lobby';
+        if (msg.type === 'go' && Array.isArray(msg.lineup)) {
+          this.lineup = (msg.lineup as RoomPlayer[]).slice(0, MAX_PLAYERS).map((p) => ({ id: String(p.id), name: String(p.name) }));
+        }
         this.players.forEach((p) => { p.ready = false; });
         others((pid) => this.hooks.send(pid, msg.type, msg));
         this.broadcastLobby();
@@ -114,6 +122,7 @@ export class GameRoom {
       hostId: this.hostId,
       phase: this.phase,
       players: this.order.map((id) => ({ ...this.players.get(id)! })),
+      ...(this.phase === 'round' ? { lineup: this.lineup } : {}),
     };
   }
 

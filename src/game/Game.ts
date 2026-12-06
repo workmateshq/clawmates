@@ -19,7 +19,7 @@ import { Claw } from './Claw';
 import { buildPlush, plushName, PlushView, randomKind, type PlushKind } from './Plush';
 import type { World } from './World';
 import {
-  AIM_TIME, BED_Y, CAB_D, GLASS_TOP, GRIP, HOLD, HX, HZ, LANES, PLAYER_COLOURS, PLUSH_COUNT, ROUND_TIME, SOLO_TRAVEL, TRIES,
+  AIM_TIME, BED_Y, CAB_D, GLASS_TOP, GRIP, HOLD, HX, HZ, LANES, PLAYER_COLOURS, PLUSH_COUNT, ROUND_TIME, TRIES,
   G_CLAW, G_PLUSH, G_STATIC, chute, groups, home, laneTravel, laneX,
 } from './consts';
 import { Motor, Sfx, startHum } from '../audio/Sfx';
@@ -57,6 +57,9 @@ export type GameEvent =
   | { e: 'prize'; lane: number; kind: PlushKind; id: number }
   | { e: 'slip'; lane: number }
   | { e: 'thump'; v: number; x: number };
+
+/** the claw you play solo */
+const SOLO_LANE = 1;
 
 export class Game {
   readonly ph = new Physics();
@@ -186,10 +189,10 @@ export class Game {
     for (const m of this.motors) { m.gantry.stop(); m.winch.stop(); }
   }
 
-  private makeClaws(n: number, soloTravel: boolean) {
+  private makeClaws(n: number) {
     this.clearClaws();
     for (let i = 0; i < n; i++) {
-      const c = new Claw(this.ph, new THREE.Vector3(0, 0, 0), soloTravel ? SOLO_TRAVEL : laneTravel(i), home(i), PLAYER_COLOURS[i]);
+      const c = new Claw(this.ph, new THREE.Vector3(0, 0, 0), laneTravel(i), home(i), PLAYER_COLOURS[i]);
       this.world.scene.add(c.group);
       this.claws.push(c);
       if (!this.motors[i]) this.motors[i] = { gantry: new Motor(118, 7.4, 1), winch: new Motor(84, 9.6, 1, true) };
@@ -200,13 +203,13 @@ export class Game {
     return { id, name, lane, colour: PLAYER_COLOURS[lane], local, tries: TRIES, prizes: [], state: 'wait', aim: AIM_TIME, t: 0, input: { x: 0, z: 0, drop: false } };
   }
 
-  /** one player, one claw, the whole machine */
+  /** on your own: the second claw from the left (like Hoopmates' middle hoop), the others parked */
   setupSolo() {
     this.solo = true;
     this.sim = true;
     this.myId = 'me';
-    this.makeClaws(1, true);
-    this.players = [this.newPlayer('me', 'YOU', 0, true)];
+    this.makeClaws(LANES);
+    this.players = [this.newPlayer('me', 'YOU', SOLO_LANE, true)];
   }
 
   /** up to four players, a lane each, in lobby order; the host simulates */
@@ -214,7 +217,7 @@ export class Game {
     this.solo = false;
     this.sim = host;
     this.myId = myId;
-    this.makeClaws(LANES, false);
+    this.makeClaws(LANES);
     this.players = lineup.slice(0, LANES).map((p, i) => this.newPlayer(p.id, p.name, i, p.id === myId));
   }
 

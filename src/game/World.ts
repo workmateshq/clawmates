@@ -170,7 +170,7 @@ function arcadeEnvironment() {
   panel(1.2, 2.6, 0xffffff, 3.2, -2.6, 2.2, 3, 0, Math.PI / 4);    // softbox front-left
   panel(1.2, 2.6, 0xffffff, 2.4, 2.6, 2.2, 3, 0, -Math.PI / 4);    // softbox front-right
   panel(0.12, 3.5, 0x3ff5e0, 8, -4, 2, -1, 0, Math.PI / 2);        // cyan tube
-  panel(0.12, 3.5, 0xff3fae, 8, 4, 2, -1, 0, -Math.PI / 2);        // pink tube
+  panel(0.12, 3.5, 0xff3fae, 12, 4, 2, -1, 0, -Math.PI / 2);       // pink tube (brighter: pink reads dimmer than cyan)
   panel(6, 0.3, 0xff9fd0, 1.2, 0, 0.4, -5);                        // far-off machine glow
   panel(12, 12, 0x1a1428, 1, 0, -0.9, 0, -Math.PI / 2);            // floor bounce
   return s;

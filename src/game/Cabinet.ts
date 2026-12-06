@@ -43,7 +43,8 @@ export class Cabinet {
     const neonMat = (c: number, k = 2.4) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k });
     const neon = neonMat(accent);
     const cyanTube = neonMat(0x3ff5e0, 3);
-    const pinkTube = neonMat(0xff3fae, 3);
+    // pink is only ~40% as bright as cyan at the same strength: give it more, so both glow alike
+    const pinkTube = neonMat(0xff3fae, 6.5);
     const chrome = new THREE.MeshStandardMaterial({ color: 0xe4e8f0, metalness: 1, roughness: 0.1 });
     const glass = new THREE.MeshPhysicalMaterial({
       color: 0xffffff, transparent: true, opacity: 0.04, roughness: 0.02, metalness: 0,

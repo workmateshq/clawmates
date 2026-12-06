@@ -34,10 +34,8 @@ export const chute = (i: number) => ({ x0: laneX(i) - CHUTE_W / 2, x1: laneX(i) 
 /** open prongs reach this far from the cable, so the claw keeps this far off the glass */
 export const REACH = 0.15;
 export interface Travel { x0: number; x1: number; z0: number; z1: number }
-/** a lane's claw stays in its lane (multiplayer) */
+/** a lane's claw stays in its lane */
 export const laneTravel = (i: number): Travel => ({ x0: laneX(i) - LANE_W / 2 + 0.06, x1: laneX(i) + LANE_W / 2 - 0.06, z0: -HZ + REACH, z1: HZ - REACH });
-/** solo: one claw has the run of the whole machine */
-export const SOLO_TRAVEL: Travel = { x0: -HX + REACH, x1: HX - REACH, z0: -HZ + REACH, z1: HZ - REACH };
 /** where a claw waits and drops prizes: over its lane's chute */
 export const home = (i: number) => ({ x: laneX(i), z: HZ - REACH });
 
@@ -75,7 +73,7 @@ export const HOLD = 0.42;
  */
 export const TRIES = 3;
 export const AIM_TIME = 20;
-export const ROUND_TIME = 120;
+export const ROUND_TIME = 90;
 
 /** how many plushies a full machine holds */
 export const PLUSH_COUNT = 76;

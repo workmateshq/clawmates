@@ -21,6 +21,8 @@ addEventListener('keydown', unlock);
 // host: guests' joysticks in; snapshots, events and the plush roster out
 online.onJoy = (from, x, z, drop) => game.setInput(from, x, z, drop);
 online.onLeft = (id) => game.dropPlayer(id);
+// (sent twice: the newcomer may still be setting up when the first one lands)
+online.onNewcomer = () => { for (const ms of [400, 1500]) setTimeout(() => { if (game.sim && !game.solo && online.roundLive) online.sendRoster(game.roster()); }, ms); };
 let evs: GameEvent[] = [];
 game.onEvent = (ev) => { if (!game.solo && game.sim && online.inRoom) evs.push(ev); };
 game.onRoster = (r) => { if (!game.solo && online.inRoom) online.sendRoster(r); };
