@@ -352,7 +352,7 @@ export class UI {
         const shelf = el('div', 'cm-fruits', this.resList);
         for (const k of me!.prizes) { const f = fruit(shelf, k); el('small', '', f, plushName(k)); }
       }
-      if (!n) el('div', 'cm-note', this.resList, 'Centre the claw right over a plush and drop. Its shadow shows where it will land.');
+      if (!n) el('div', 'cm-note', this.resList, 'Centre the claw right over a mate and drop. Its shadow shows where it will land.');
     } else {
       this.resTitle.textContent = this.standings[0]?.prizes.length ? `${this.standings[0].me ? 'You' : this.standings[0].name} won!` : 'Nobody got one!';
       this.standings.forEach((r, i) => {
