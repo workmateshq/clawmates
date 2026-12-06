@@ -97,6 +97,11 @@ export class UI {
   private chips!: HTMLDivElement;
   private timerEl!: HTMLDivElement;
   private toastEl!: HTMLDivElement;
+  /** the big 3, 2, 1, GO! in the middle of the screen */
+  private countEl!: HTMLDivElement;
+  private countText!: HTMLDivElement;
+  private lastCount = 0;
+  private lastPhase = '';
   private tipEl!: HTMLDivElement;
   private chipKey = '';
   private standings: Standing[] = [];
@@ -388,6 +393,8 @@ export class UI {
     this.timerEl = el('div', 'cm-timer', this.hud);
     el('div', 'cm-watching', this.hud, 'Watching · you can play next round');
     this.toastEl = el('div', 'cm-toast', this.hud);
+    this.countEl = el('div', 'cm-count', this.hud);
+    this.countText = el('div', 'n', this.countEl);
     this.tipEl = el('div', 'cm-tip', this.hud, 'Move: arrows / WASD or the stick · Drop: Space or DROP');
     const quit = el('div', 'cm-btn cm-quit', this.hud, 'Quit');
     quit.onclick = () => {
@@ -396,6 +403,15 @@ export class UI {
       Music.stop();
       this.show('title');
     };
+  }
+
+  private popCount(text: string, go = false) {
+    const c = this.countText;
+    c.textContent = text;
+    c.classList.toggle('go', go);
+    c.classList.remove('show');
+    void c.offsetWidth;
+    c.classList.add('show');
   }
 
   toast(text: string, big = false) {
@@ -479,10 +495,18 @@ export class UI {
     // the controls tip: through the countdown and the first 10 seconds, then it's gone (like Hoopmates)
     this.tipEl.classList.toggle('on', !!me && (g.phase === 'countdown' || (g.phase === 'play' && g.played < 10)));
 
+    // the countdown: 3, 2, 1 big in the middle of the screen with a tick
+    // each, then GO! (like Candymates)
+    const n = g.phase === 'countdown' ? Math.max(1, Math.ceil(g.countdown)) : 0;
+    if (n && n !== this.lastCount) { this.popCount(String(n)); Sfx.tick(); }
+    if (this.lastPhase === 'countdown' && g.phase === 'play') this.popCount('GO!', true);
+    this.countEl.classList.toggle('dim', g.phase === 'countdown');
+    this.lastCount = n;
+    this.lastPhase = g.phase;
+
     // the big timer: solo = this go's aim time and tries left; online = the race clock
     let timer = '';
-    if (g.phase === 'countdown') timer = String(Math.max(1, Math.ceil(g.countdown)));
-    else if (g.phase === 'play') {
+    if (g.phase === 'play') {
       if (g.solo && me) timer = me.state === 'aim' ? `${Math.ceil(me.aim)}` : me.state === 'done' ? '' : '·';
       else if (!g.solo) timer = g.clock > 0 ? `${Math.ceil(g.clock)}` : '0';
     }

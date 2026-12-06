@@ -300,8 +300,7 @@ export class Game {
         this.phase = 'play';
         this.clock = ROUND_TIME;
         for (const p of this.players) { p.state = 'aim'; p.aim = AIM_TIME; p.t = 0; }
-        this.onToast('GO!', true);
-        Sfx.go();
+        Sfx.go();   // (the UI shows GO! in the middle)
       }
     }
 
@@ -720,7 +719,6 @@ export class Game {
     this.phase = (['idle', 'countdown', 'play', 'over'] as const)[s.ph] ?? 'idle';
     this.countdown = s.cd;
     if (s.ck != null) { if (this.clock > 0 && s.ck === 0) this.onToast('TIME!', true); this.clock = s.ck; }
-    if (was === 'countdown' && this.phase === 'play') this.onToast('GO!', true);
     s.P.forEach((a: number[], i: number) => {
       const p = this.players[i];
       if (!p) return;

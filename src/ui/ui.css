@@ -158,6 +158,25 @@ html, body {
 }
 .cm-toast.big { font-size: clamp(60px, 16vmin, 140px); color: #9ff0d4; text-shadow: 0 0 34px rgba(60, 230, 170, 0.8), 0 6px 0 rgba(0, 40, 30, 0.5); }
 .cm-toast.show { animation: cm-pop 1.6s ease-out forwards; }
+/* the countdown: 3, 2, 1 and GO!, big in the middle of the screen, over a soft dim */
+.cm-count {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  font-weight: 900; font-style: italic; font-size: clamp(110px, 30vmin, 260px); line-height: 1;
+  color: #ffffff; text-shadow: 0 0 40px rgba(255, 110, 190, 0.9), 0 0 90px rgba(255, 110, 190, 0.45), 0 8px 0 rgba(40, 10, 50, 0.55);
+  transition: background 0.3s;
+}
+.cm-count .n { opacity: 0; }
+.cm-count.dim { background: radial-gradient(ellipse at 50% 50%, rgba(20, 6, 30, 0.6), rgba(20, 6, 30, 0.28) 75%); }
+.cm-count .n.go { color: #9ff0d4; text-shadow: 0 0 40px rgba(60, 230, 170, 0.9), 0 0 90px rgba(60, 230, 170, 0.45), 0 8px 0 rgba(0, 40, 30, 0.5); }
+.cm-count .n.show { animation: cm-count-pop 0.95s ease-out forwards; }
+.cm-count .n.go.show { animation: cm-count-pop 1.3s ease-out forwards; }
+@keyframes cm-count-pop {
+  0% { opacity: 0; transform: scale(1.6); }
+  14% { opacity: 1; transform: scale(0.94); }
+  24% { transform: scale(1.03); }
+  70% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.9); }
+}
 @keyframes cm-pop {
   0% { opacity: 0; transform: translate(-50%, -30%) scale(0.7); }
   10% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
