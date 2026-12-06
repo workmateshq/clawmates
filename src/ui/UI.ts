@@ -4,7 +4,7 @@
  * button, and the results.
  */
 import './ui.css';
-import { AIM_TIME, PLAYER_COLOURS, TRIES } from '../game/consts';
+import { AIM_TIME, PLAYER_COLOURS, ROUND_TIME, TRIES } from '../game/consts';
 import type { Game, Standing } from '../game/Game';
 import { plushName } from '../game/Plush';
 import type { World } from '../game/World';
@@ -444,7 +444,7 @@ export class UI {
 
     if (this.screen !== 'none') return;
     const me = g.me;
-    this.tipEl.classList.toggle('on', g.phase === 'countdown' || (g.phase === 'play' && (g.solo ? (me?.tries === TRIES && (me?.aim ?? 0) > AIM_TIME - 8) : g.clock > 52)));
+    this.tipEl.classList.toggle('on', g.phase === 'countdown' || (g.phase === 'play' && (g.solo ? (me?.tries === TRIES && (me?.aim ?? 0) > AIM_TIME - 8) : g.clock > ROUND_TIME - 8)));
 
     // the big timer: solo = this go's aim time and tries left; online = the race clock
     let timer = '';

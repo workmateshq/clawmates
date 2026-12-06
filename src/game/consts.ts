@@ -75,7 +75,7 @@ export const HOLD = 0.42;
  */
 export const TRIES = 3;
 export const AIM_TIME = 20;
-export const ROUND_TIME = 60;
+export const ROUND_TIME = 120;
 
 /** how many plushies a full machine holds */
 export const PLUSH_COUNT = 76;
