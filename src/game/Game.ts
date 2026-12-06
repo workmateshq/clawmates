@@ -20,7 +20,7 @@ import { buildPlush, plushName, PlushView, randomKind, type PlushKind } from './
 import type { World } from './World';
 import {
   AIM_TIME, BED_Y, CAB_D, GLASS_TOP, GRIP, HOLD, HX, HZ, LANES, PLAYER_COLOURS, PLUSH_COUNT, ROUND_TIME, SOLO_TRAVEL, TRIES,
-  chute, home, laneTravel, laneX,
+  G_CLAW, G_PLUSH, G_STATIC, chute, groups, home, laneTravel, laneX,
 } from './consts';
 import { Motor, Sfx, startHum } from '../audio/Sfx';
 
@@ -45,7 +45,9 @@ export interface Player {
 
 export interface Standing { id: string; name: string; colour: number; prizes: PlushKind[]; me: boolean }
 
-interface Plush { id: number; kind: PlushKind; body: RAPIER.RigidBody | null; view: PlushView; held: number; lastVy: number; tp?: THREE.Vector3; tq?: THREE.Quaternion }
+interface Plush { id: number; kind: PlushKind; body: RAPIER.RigidBody | null; view: PlushView; held: number; lastVy: number;
+  /** seconds left passing through the claws (a plush left hanging on an open claw is let go) */
+  free?: number; tp?: THREE.Vector3; tq?: THREE.Quaternion }
 
 interface Pop { obj: THREE.Object3D; t: number; lane: number; from: THREE.Vector3; mine: boolean }
 
@@ -251,6 +253,7 @@ export class Game {
         this.clock = ROUND_TIME;
         for (const p of this.players) { p.state = 'aim'; p.aim = AIM_TIME; p.t = 0; }
         this.onToast('GO!', true);
+        Sfx.go();
       }
     }
 
@@ -315,7 +318,7 @@ export class Game {
 
     // who's being squeezed by which claw
     for (const p of this.plushies.values()) p.held = 0;
-    this.claws.forEach((c) => {
+    this.claws.forEach((c, i) => {
       const counts = new Map<Plush, number>();
       for (const pr of c.prongs) {
         const seen = new Set<Plush>();
@@ -329,7 +332,20 @@ export class Game {
       let load = 0;
       for (const [p, n] of counts) if (n >= 2) { p.held = Math.max(p.held, n); load++; }
       c.load = Math.min(1, load);
+      // the claw is open over the chute but something is still hanging on it (wedged between the
+      // prongs or snagged on one): let it slip through the claw so it drops, and counts
+      const pl = this.players.find((q) => q.lane === i);
+      if (pl?.state === 'release' && pl.t > 0.6) {
+        this.ph.world.contactPairsWith(c.hubCollider, (other) => {
+          const p = this.colliderToPlush.get(other.handle);
+          if (p) counts.set(p, (counts.get(p) ?? 0) + 1);
+        });
+        for (const p of counts.keys()) if (p.body && !p.free && p.body.translation().y > BED_Y + 0.15) this.letGo(p);
+      }
     });
+    for (const p of this.plushies.values()) {
+      if (p.free && (p.free -= STEP) <= 0) { p.free = 0; this.setClawCollide(p, true); }
+    }
 
     // prizes: anything that has dropped down a chute
     for (const p of [...this.plushies.values()]) {
@@ -413,6 +429,18 @@ export class Game {
         }
         break;
     }
+  }
+
+  private letGo(p: Plush) {
+    p.free = 1.2;
+    this.setClawCollide(p, false);
+    p.body!.wakeUp();
+  }
+
+  private setClawCollide(p: Plush, on: boolean) {
+    if (!p.body) return;
+    const g = groups(G_PLUSH, G_STATIC | G_PLUSH | (on ? G_CLAW : 0));
+    for (let k = 0; k < p.body.numColliders(); k++) p.body.collider(k).setCollisionGroups(g);
   }
 
   private finish() {

@@ -21,7 +21,7 @@ html, body {
 }
 .cm-screen.on { opacity: 1; visibility: visible; }
 .cm-panel {
-  width: min(560px, 94vw);
+  width: min(620px, 94vw);
   max-height: 94vh; overflow: auto;
   --pad: clamp(18px, 3.4vmin, 32px);
   padding: var(--pad);
@@ -76,8 +76,9 @@ html, body {
 .cm-btn.waiting { background: rgba(80, 60, 140, 0.5); border-color: rgba(255, 170, 220, 0.3); box-shadow: none; }
 .cm-btn.off { opacity: 0.5; pointer-events: none; }
 
-.cm-join { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.cm-join .cm-input { width: 100%; min-width: 0; letter-spacing: 0.3em; text-transform: uppercase; }
+.cm-join { display: grid; grid-template-columns: 1fr 1fr; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255, 170, 220, 0.35); }
+.cm-join .cm-input { border: 0; border-radius: 0; width: 100%; min-width: 0; letter-spacing: 0.3em; text-transform: uppercase; }
+.cm-join .cm-btn { border: 0; border-radius: 0; border-left: 1px solid rgba(255, 170, 220, 0.35); }
 .cm-status { min-height: 18px; font-size: 13px; color: #c8b8ec; }
 .cm-status.err { color: #ff8b97; }
 

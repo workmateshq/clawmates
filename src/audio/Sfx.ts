@@ -198,6 +198,14 @@ export const Sfx = {
   tick(last = false) {
     blip('square', last ? 1320 : 990, last ? 1320 : 990, last ? 0.2 : 0.06, 0.035, 0, 0, 0.3);
   },
+  /** GO!: a bubbly pop, a quick happy arpeggio up to a ding, and a sparkle on top */
+  go() {
+    blip('sine', 380, 900, 0.09, 0.09, 0, 0, 0.3);
+    [784, 1046.5, 1318.5].forEach((f, i) => blip('triangle', f, f, 0.12, 0.07, 0, 0.06 + i * 0.065, 0.6));
+    blip('triangle', 1568, 1568, 0.5, 0.08, 0, 0.255, 0.9);
+    blip('sine', 3136, 3136, 0.4, 0.03, 0, 0.255, 0.9);
+    [2637, 3520, 4186, 3136, 4699].forEach((f, i) => blip('sine', f, f, 0.12, 0.018, (i % 2 ? 0.35 : -0.35), 0.3 + i * 0.045, 1));
+  },
   /** the round's over */
   end() {
     [784, 659, 784, 1046.5].forEach((f, i) => blip('triangle', f, f, 0.3, 0.06, 0, i * 0.14, 0.6));
