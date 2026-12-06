@@ -58,6 +58,9 @@ export type GameEvent =
   | { e: 'slip'; lane: number }
   | { e: 'thump'; v: number; x: number };
 
+/** when your prize, bouncing in the middle of the screen, starts flying off to the HUD (s) */
+const POP_LEAVE = 2.7;
+
 /** the claw you play solo */
 const SOLO_LANE = 1;
 
@@ -99,6 +102,8 @@ export class Game {
   countdown = 0;
   /** multiplayer: seconds left in the race */
   clock = ROUND_TIME;
+  /** seconds since GO! (the controls tip shows for the first few) */
+  played = 0;
   private overT = 0;
   /** this device runs the physics (solo, or the online host) */
   sim = true;
@@ -257,6 +262,7 @@ export class Game {
     if (this.sim) { this.fill(PLUSH_COUNT); this.onRoster(this.roster()); }
     this.phase = 'countdown';
     this.countdown = 3;
+    this.played = 0;
     this.clock = ROUND_TIME;
     this.overT = 0;
     Sfx.coin();
@@ -274,6 +280,7 @@ export class Game {
   // --- the frame -------------------------------------------------------------------------------
 
   update(dt: number) {
+    if (this.phase === 'play') this.played += dt;
     // your joystick drives your claw (the host gets guests' through setInput)
     const me = this.me;
     if (me) { me.input.x = this.localInput.x; me.input.z = this.localInput.z; if (this.localInput.drop) { me.input.drop = true; this.localInput.drop = false; } }
@@ -513,9 +520,13 @@ export class Game {
         const owner = this.solo ? this.players[0] : this.players.find((p) => p.lane === ev.lane);
         if (!this.sim && owner) owner.prizes.push(ev.kind);
         const yours = owner?.id === this.myId;
-        if (yours) { Sfx.prize(panOf(ev.lane)); this.onToast(`You won ${plushName(ev.kind)}!`); this.world.bump(0.4); }
-        else { Sfx.prizeOther(panOf(ev.lane)); if (owner) this.onToast(`${owner.name} won ${plushName(ev.kind)}`); }
-        this.popPrize(ev.lane, ev.kind, yours);
+        // two of yours in one grab: the second waits its turn in the middle of the screen
+        const wait = this.popPrize(ev.lane, ev.kind, yours);
+        const announce = () => {
+          if (yours) { Sfx.prize(panOf(ev.lane)); this.onToast(`You won ${plushName(ev.kind)}!`); this.world.bump(0.4); }
+          else { Sfx.prizeOther(panOf(ev.lane)); if (owner) this.onToast(`${owner.name} won ${plushName(ev.kind)}`); }
+        };
+        if (wait > 0) setTimeout(announce, wait * 1000); else announce();
         break;
       }
     }
@@ -526,7 +537,10 @@ export class Game {
    * A prize: yours bounces up in the middle of your screen (held in front of
    * the camera); someone else's pops out of their prize door.
    */
-  private popPrize(lane: number, kind: PlushKind, mine: boolean) {
+  private popPrize(lane: number, kind: PlushKind, mine: boolean): number {
+    // yours show one at a time: wait until the one before starts flying off to the HUD
+    const prev = mine ? this.pops.filter((p) => p.mine).pop() : undefined;
+    const wait = prev ? Math.max(0, POP_LEAVE - prev.t) : 0;
     const built = buildPlush(kind);
     const obj = new THREE.Group();
     obj.add(built.mesh);
@@ -539,12 +553,14 @@ export class Game {
       obj.position.copy(from);
       this.world.scene.add(obj);
     }
-    this.pops.push({ obj, t: 0, lane, from, mine });
+    this.pops.push({ obj, t: -wait, lane, from, mine });
+    return wait;
   }
 
   private updatePops(dt: number) {
     for (const p of [...this.pops]) {
       p.t += dt;
+      if (p.t < 0) continue;   // still waiting its turn (hidden)
       const flap = this.world.machine.flaps[p.lane];
       if (flap) flap.rotation.x = -Math.sin(Math.min(1, p.t / 0.9) * Math.PI) * 1.1;
       if (p.mine) {
@@ -554,12 +570,12 @@ export class Game {
         const bt = Math.max(0, t - 0.3);
         const hop = Math.abs(Math.sin(bt * Math.PI * 2.2)) * 0.09 * Math.exp(-bt * 1.1);
         const ground = 1 - Math.min(1, hop / 0.02); // squash on each landing
-        const leave = THREE.MathUtils.smoothstep(t, 2.7, 3.2);
+        const leave = THREE.MathUtils.smoothstep(t, POP_LEAVE, POP_LEAVE + 0.5);
         o.position.set(THREE.MathUtils.lerp(0, -0.34, leave), -0.07 + hop + leave * 0.33, -0.7);
         const s = Math.max(0.001, pop * (1 - leave * 0.9));
         o.scale.set(s * (1 + ground * 0.04 * Math.exp(-bt)), s * (1 - ground * 0.05 * Math.exp(-bt)), s);
         o.rotation.set(0.15, Math.sin(t * 2.4) * 0.45, Math.sin(t * 3.1) * 0.08);
-        if (t > 3.2) { this.world.camera.remove(o); this.pops.splice(this.pops.indexOf(p), 1); }
+        if (t > POP_LEAVE + 0.5) { this.world.camera.remove(o); this.pops.splice(this.pops.indexOf(p), 1); }
         continue;
       }
       const k = Math.min(1, p.t / 1.6);

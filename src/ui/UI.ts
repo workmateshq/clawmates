@@ -4,7 +4,7 @@
  * button, and the results.
  */
 import './ui.css';
-import { AIM_TIME, PLAYER_COLOURS, ROUND_TIME, TRIES } from '../game/consts';
+import { PLAYER_COLOURS, TRIES } from '../game/consts';
 import type { Game, Standing } from '../game/Game';
 import { plushName, type PlushKind } from '../game/Plush';
 import { fruitThumb } from './thumbs';
@@ -468,7 +468,8 @@ export class UI {
     const me = g.me;
     // in the room but not in this round: watch (no controls)
     this.hud.classList.toggle('watch', !g.solo && !me);
-    this.tipEl.classList.toggle('on', !!me && (g.phase === 'countdown' || (g.phase === 'play' && (g.solo ? (me.tries === TRIES && me.aim > AIM_TIME - 8) : g.clock > ROUND_TIME - 8))));
+    // the controls tip: through the countdown and the first 10 seconds, then it's gone (like Hoopmates)
+    this.tipEl.classList.toggle('on', !!me && (g.phase === 'countdown' || (g.phase === 'play' && g.played < 10)));
 
     // the big timer: solo = this go's aim time and tries left; online = the race clock
     let timer = '';

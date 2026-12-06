@@ -198,13 +198,28 @@ export const Sfx = {
   tick(last = false) {
     blip('square', last ? 1320 : 990, last ? 1320 : 990, last ? 0.2 : 0.06, 0.035, 0, 0, 0.3);
   },
-  /** GO!: a bubbly pop, a quick happy arpeggio up to a ding, and a sparkle on top */
+  /**
+   * GO!: a bubbly "bwoop" up, a happy two-note chirp, then a twinkly
+   * music-box chord with sparkles drifting up on top. Louder than the rest:
+   * it's the start of the round.
+   */
   go() {
-    blip('sine', 380, 900, 0.09, 0.09, 0, 0, 0.3);
-    [784, 1046.5, 1318.5].forEach((f, i) => blip('triangle', f, f, 0.12, 0.07, 0, 0.06 + i * 0.065, 0.6));
-    blip('triangle', 1568, 1568, 0.5, 0.08, 0, 0.255, 0.9);
-    blip('sine', 3136, 3136, 0.4, 0.03, 0, 0.255, 0.9);
-    [2637, 3520, 4186, 3136, 4699].forEach((f, i) => blip('sine', f, f, 0.12, 0.018, (i % 2 ? 0.35 : -0.35), 0.3 + i * 0.045, 1));
+    // bwoop: a quick rising bubble with a little octave shimmer
+    blip('sine', 420, 1260, 0.14, 0.2, 0, 0, 0.3);
+    blip('triangle', 840, 2520, 0.1, 0.05, 0, 0.01, 0.3);
+    // chirp-chirp: two bright notes, a fourth apart, like "yay!"
+    for (const [f, at] of [[1318.5, 0.13], [1760, 0.23]] as const) {
+      blip('triangle', f, f, 0.16, 0.16, 0, at, 0.6);
+      blip('sine', f * 2, f * 2, 0.1, 0.05, 0, at, 0.6);
+      blip('sine', f * 1.01, f * 1.01, 0.12, 0.05, 0, at + 0.005, 0.6);   // a slight detune: soft and sweet
+    }
+    // the music-box chord (A major, high), each note a hair after the last
+    [1760, 2217.5, 2637, 3520].forEach((f, i) => {
+      blip('sine', f, f, 0.9 - i * 0.12, 0.11 - i * 0.015, (i - 1.5) * 0.25, 0.34 + i * 0.03, 1);
+      blip('triangle', f * 3, f * 3, 0.25, 0.018, (i - 1.5) * 0.25, 0.34 + i * 0.03, 1);
+    });
+    // sparkles drifting up
+    [3136, 3951, 4699, 5274, 6272, 5588].forEach((f, i) => blip('sine', f, f * 1.02, 0.1, 0.035, i % 2 ? 0.45 : -0.45, 0.4 + i * 0.05, 1));
   },
   /** the round's over */
   end() {
