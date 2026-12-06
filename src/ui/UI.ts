@@ -178,7 +178,7 @@ export class UI {
     const s = el('div', 'cm-screen', this.root);
     const p = el('div', 'cm-panel', s);
     mark(p);
-    el('div', 'cm-tag', p, 'Test your skills on this claw machine. Solo or compete with up to 4 players.');
+    el('div', 'cm-tag', p, 'Test your skills on the claw machine. Solo or compete with up to 4 players.');
     this.linkBtn = el('div', 'cm-btn primary', p, 'Join room');
     this.linkBtn.style.display = 'none';
     this.linkBtn.onclick = () => void online.enter(this.linkRoom, '');
