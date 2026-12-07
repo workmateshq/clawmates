@@ -57,6 +57,15 @@ function frame(now: number) {
   net(dt);
   world.render(dt, now / 1000);
   requestAnimationFrame(frame);
+  if (!booted) { booted = true; hideBoot(); }
+}
+/** the loading screen in index.html: gone once the first frame is drawn */
+let booted = false;
+function hideBoot() {
+  const b = document.getElementById('boot');
+  if (!b) return;
+  b.classList.add('gone');
+  setTimeout(() => b.remove(), 600);
 }
 addEventListener('resize', () => world.resize());
 world.resize();
