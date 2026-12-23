@@ -8,6 +8,11 @@
 import { Net, normaliseRoomName } from './Net';
 import { MAX_PLAYERS, type LobbyPayload, type RoomPlayer } from './Room';
 
+/** Your Workmates name, when Workmates opened the game (`?name=`), or ''. */
+export function linkName(): string {
+  try { return (new URLSearchParams(location.search).get('name') || '').replace(/\s+/g, ' ').trim().slice(0, 14); } catch { return ''; }
+}
+
 /** who gets a claw next round: whoever pressed Start first (in join order), then the rest; four at most */
 export function seating(players: RoomPlayer[]) {
   return [...players.filter((p) => p.ready), ...players.filter((p) => !p.ready)].slice(0, MAX_PLAYERS);
@@ -95,13 +100,13 @@ class Online {
     return res.ok;
   }
 
-  create(name: string) { this.linkRoom = ''; return this.run(this.net.create(name)); }
-  join(code: string, name: string) { this.linkRoom = ''; return this.run(this.net.join(code.toUpperCase(), name)); }
+  create(name: string) { this.linkRoom = ''; return this.run(this.net.create(name || linkName())); }
+  join(code: string, name: string) { this.linkRoom = ''; return this.run(this.net.join(code.toUpperCase(), name || linkName())); }
   enter(room: string, name: string) {
     const r = normaliseRoomName(room);
     if (!r) { this.error = 'Room names are 2-16 letters, numbers or dashes.'; this.onChange(); return Promise.resolve(false); }
     this.linkRoom = r;
-    return this.run(this.net.enter(r, name));
+    return this.run(this.net.enter(r, name || linkName()));
   }
 
   leave() {

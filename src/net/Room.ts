@@ -66,8 +66,12 @@ export class GameRoom {
     if (this.players.size >= MAX_PEOPLE) return { ok: false, error: 'This room is full.' };
     const used = new Set([...this.players.values()].map((p) => p.name));
     const free = CLAW_NAMES.filter((x) => !used.has(x));
-    const want = String(name ?? '').trim().toUpperCase();
-    let n = free.includes(want) ? want : free[Math.floor(Math.random() * free.length)];
+    // Any name asked for (your Workmates name, say), in the game's capitals —
+    // with a number if someone here has it already. Else one from the list.
+    const want = String(name ?? '').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 14);
+    let n = '';
+    if (want) { n = want; for (let i = 2; used.has(n); i++) n = `${want.slice(0, 12)} ${i}`; }
+    else n = free[Math.floor(Math.random() * free.length)];
     if (!n) { let i = 1; while (used.has(`PLAYER ${i}`)) i++; n = `PLAYER ${i}`; }
     this.players.set(id, { id, name: n, ready: false });
     this.order.push(id);
